@@ -19,7 +19,8 @@ MODES = {
     "with_answer": (True, False),
     "with_true_solution": (False, True),
 }
-MAX_SCORE = dict(zip(map(str, range(13, 20)), (2, 3, 2, 3, 3, 4, 4), strict=True))
+# Task 16 uses the prompt rubric (2 points), while the upstream aggregate uses 3.
+MAX_SCORE = dict(zip(map(str, range(13, 20)), (2, 3, 2, 2, 3, 4, 4), strict=True))
 
 
 def mode(row):
