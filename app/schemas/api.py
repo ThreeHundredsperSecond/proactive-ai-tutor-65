@@ -59,12 +59,13 @@ class Health(Schema):
 
 class Task(Schema):
     task_id: Text
+    title: Text
     condition: Text
 
 
 class ForwardRequest(Schema):
     task_id: Text
-    steps: list[Text] = Field(min_length=1)
+    solution: Text = Field(description="Полный текст решения в свободной форме")
     previous_attempt_id: Id | None = None
 
 
@@ -76,7 +77,9 @@ class _Result(Schema):
 class Hint(_Result):
     verdict: Literal["incorrect"]
     action: Literal["hint"]
-    first_error_step: Id
+    first_error_step: Id | None = Field(
+        description="Номер ошибочного шага с единицы, если его можно определить по тексту"
+    )
     suggested_skill_id: Text | None
     next_task_id: None
 
@@ -138,10 +141,6 @@ class Attempt(Schema):
             raise ValueError("Для решения после подсказки нужна предыдущая попытка")
         if self.result.attempt_id == self.request.previous_attempt_id:
             raise ValueError("Попытка не может ссылаться на себя")
-        if isinstance(self.result, Hint) and self.result.first_error_step > len(
-            self.request.steps
-        ):
-            raise ValueError("Указанного шага нет в решении")
         if self.result.next_task_id == self.request.task_id:
             raise ValueError("Следующая задача должна отличаться от текущей")
         return self

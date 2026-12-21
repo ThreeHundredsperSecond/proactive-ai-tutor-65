@@ -54,8 +54,10 @@ def test_timeout_has_no_verdict() -> None:
 @pytest.mark.parametrize(
     "changes",
     [
-        {"steps": []},
-        {"steps": ["  "]},
+        {"solution": ""},
+        {"solution": "  \n\t "},
+        {"solution": ["3x = 15", "x = 5"]},
+        {"steps": ["3x = 15"]},
         {"task_id": ""},
         {"previous_attempt_id": 0},
         {"previous_attempt_id": True},
@@ -65,6 +67,19 @@ def test_timeout_has_no_verdict() -> None:
 def test_invalid_input(changes: dict[str, object]) -> None:
     with pytest.raises(ValidationError):
         ForwardRequest.model_validate(CASES["hint"]["request"] | changes)
+
+
+def test_free_text_solution() -> None:
+    solution = "Вычитаю 7 из обеих частей.\nПолучаю 3x = 15, значит x = 5."
+    request = ForwardRequest(task_id="demo-01", solution=solution)
+    assert request.model_dump()["solution"] == solution
+    with pytest.raises(ValidationError):
+        ForwardRequest.model_validate({"task_id": "demo-01", "steps": ["x = 5"]})
+
+
+def test_hint_without_step_number() -> None:
+    result = CASES["hint"]["response"] | {"first_error_step": None}
+    assert RESPONSE.validate_python(result).first_error_step is None
 
 
 @pytest.mark.parametrize(
@@ -85,7 +100,6 @@ def test_inconsistent_result(name: str, changes: dict[str, object]) -> None:
 @pytest.mark.parametrize(
     ("name", "changes", "after_hint"),
     [
-        ("hint", {"first_error_step": 3}, False),
         ("retry", {"attempt_id": 41}, True),
         ("retry", {"next_task_id": "demo-01"}, True),
         ("independent", {}, True),
@@ -107,11 +121,16 @@ def test_inconsistent_attempt(
         )
 
 
-def test_public_card_excludes_answer() -> None:
+def test_task_requires_title_and_excludes_answer() -> None:
+    fields = {"task_id": "demo-01", "condition": "Решите уравнение 3x + 7 = 22."}
+    card = fields | {"title": "Линейное уравнение"}
+    assert Task.model_validate(card).model_dump() == card
     with pytest.raises(ValidationError):
-        Task.model_validate(
-            {"task_id": "demo-01", "condition": "Решите уравнение", "answer": "5"}
-        )
+        Task.model_validate(fields)
+    with pytest.raises(ValidationError):
+        Task.model_validate(fields | {"title": "  "})
+    with pytest.raises(ValidationError):
+        Task.model_validate(card | {"answer": "5"})
 
 
 def test_history_filters() -> None:
