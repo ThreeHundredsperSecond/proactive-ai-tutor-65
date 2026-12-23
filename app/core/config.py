@@ -20,6 +20,7 @@ class Settings(BaseSettings):
     jwt_ttl_minutes: PositiveInt = 60
 
     llm_provider: Literal["local", "yandex"] = "local"
+    llm_version: str | None = None
     qwen_base_url: HttpUrl = HttpUrl("http://127.0.0.1:18094/v1/")
     qwen_model: str = ""
     qwen_timeout_seconds: PositiveInt = 60
