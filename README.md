@@ -89,7 +89,7 @@ uv run --locked alembic upgrade head
 uv run --locked uvicorn app.main:app --reload
 ```
 
-В [Swagger UI](http://127.0.0.1:8000/docs) доступны [регистрация и вход](docs/checkpoint-4/api.md#авторизация), `GET /auth/me`, `GET /info` и `GET /health`. До подключения каталога и моделей `/health` возвращает `503`. Поле `database` показывает, доступна ли таблица пользователей.
+В [Swagger UI](http://127.0.0.1:8000/docs) пройдите [регистрацию и вход](docs/checkpoint-4/api.md#авторизация), затем откройте [список задач и карточку по ID](docs/checkpoint-4/api.md#получение-задач). Миграция создаёт пустой каталог. До подключения моделей `GET /health` возвращает `503`.
 
 Проверки сервиса (`app/`) и тестов API (`tests/api/`)
 
@@ -99,7 +99,7 @@ uv run --locked mypy
 uv run --locked pytest -q tests/api
 ```
 
-Для интеграционного теста задайте в окружении `TEST_DATABASE_URL` отдельной тестовой PostgreSQL и выполните `DATABASE_URL="$TEST_DATABASE_URL" uv run --locked alembic upgrade head` перед запуском pytest. Тест создаёт двух пользователей. Без этой переменной он пропускается.
+Для тестов авторизации и каталога укажите в `TEST_DATABASE_URL` адрес отдельной тестовой PostgreSQL и выполните `DATABASE_URL="$TEST_DATABASE_URL" uv run --locked alembic upgrade head` перед запуском pytest. Тесты создают пользователей и карточку задачи. Без этой переменной интеграционные тесты пропускаются.
 
 ## Исследовательские материалы
 

@@ -1,8 +1,8 @@
 from alembic import context
 
 from app.core.config import Settings
+from app.db import Base
 from app.db.session import database_engine
-from app.db.users import Base
 
 engine = database_engine(Settings())
 try:

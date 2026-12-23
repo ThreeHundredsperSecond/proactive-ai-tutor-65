@@ -7,6 +7,7 @@ from sqlalchemy import Engine, create_engine, select
 from sqlalchemy.engine import make_url
 
 from app.core.config import Settings
+from app.db.tasks import TaskRecord
 from app.db.users import UserRecord
 
 
@@ -37,11 +38,17 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             connection.execute(select(UserRecord.id).limit(1))
         return True
 
+    def check_catalog() -> bool:
+        with engine.connect() as connection:
+            return connection.scalar(select(TaskRecord.task_id).limit(1)) is not None
+
     try:
         app.state.engine = engine
         app.state.health_checks["database"] = lambda: asyncio.to_thread(check_database)
+        app.state.health_checks["catalog"] = lambda: asyncio.to_thread(check_catalog)
         yield
     finally:
         app.state.health_checks.pop("database", None)
+        app.state.health_checks.pop("catalog", None)
         app.state.engine = None
         engine.dispose()
