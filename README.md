@@ -82,9 +82,14 @@
 
 ## Запуск FastAPI
 
-Из корня проекта с Python 3.11+ и `uv` запустите `uv run --locked uvicorn app.main:app --reload`. Зависимости установятся из [uv.lock](uv.lock). Откройте [Swagger UI](http://127.0.0.1:8000/docs). Открытые маршруты `GET /info` и `GET /health` показывают [настройки моделей и готовность сервиса](docs/checkpoint-4/api.md#состояние-сервиса). До подключения всех компонентов `/health` возвращает `503`.
+Нужны Python 3.11+, `uv` и PostgreSQL. В корне проекта скопируйте [.env.example](.env.example) в `.env`. В `DATABASE_URL` укажите адрес созданной БД, в `JWT_SECRET` — результат команды `uv run --locked python -c "import secrets; print(secrets.token_hex(32))"`. Переменные окружения имеют приоритет.
 
-Для локальных настроек скопируйте [.env.example](.env.example) в `.env`. Переменные окружения имеют приоритет. Каркас запускается и без `.env`.
+```bash
+uv run --locked alembic upgrade head
+uv run --locked uvicorn app.main:app --reload
+```
+
+В [Swagger UI](http://127.0.0.1:8000/docs) доступны [регистрация и вход](docs/checkpoint-4/api.md#авторизация), `GET /auth/me`, `GET /info` и `GET /health`. До подключения каталога и моделей `/health` возвращает `503`. Поле `database` показывает, доступна ли таблица пользователей.
 
 Проверки сервиса (`app/`) и тестов API (`tests/api/`)
 
@@ -93,6 +98,8 @@ uv run --locked ruff check app tests/api
 uv run --locked mypy
 uv run --locked pytest -q tests/api
 ```
+
+Для интеграционного теста задайте в окружении `TEST_DATABASE_URL` отдельной тестовой PostgreSQL и выполните `DATABASE_URL="$TEST_DATABASE_URL" uv run --locked alembic upgrade head` перед запуском pytest. Тест создаёт двух пользователей. Без этой переменной он пропускается.
 
 ## Исследовательские материалы
 

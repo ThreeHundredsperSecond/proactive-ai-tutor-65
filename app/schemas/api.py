@@ -182,5 +182,6 @@ class ApiError(Schema):
         "validation_error",
         "model_unavailable",
         "storage_unavailable",
+        "auth_unavailable",
     ]
     message: Text

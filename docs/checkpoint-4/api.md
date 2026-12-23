@@ -19,6 +19,7 @@
 | `GET /health` | Открытый | — | `200 Health`, если БД, каталог, диагностика и поиск готовы. Иначе `503` с той же схемой и признаками готовности |
 | `POST /auth/register` | Открытый | `Credentials` (`username`, `password`) | `201 User` с `user_id` и `username` |
 | `POST /auth/token` | Открытый | `Credentials` (`username`, `password`) | `200 Token` с `access_token` и `token_type = "bearer"` |
+| `GET /auth/me` | JWT | — | `200 User` с ID и именем владельца токена |
 | `GET /tasks` | JWT | — | `200`, массив `Task` с полями `task_id`, `title`, `condition` |
 | `GET /tasks/{id}` | JWT | ID задачи в пути | `200 Task` с полями `task_id`, `title`, `condition` |
 | `POST /forward` | JWT | `ForwardRequest` (`task_id`, `solution`, необязательный `previous_attempt_id`) | `200 ForwardResponse` после сохранения попытки |
@@ -27,6 +28,14 @@
 | `GET /stats` (PRO) | JWT | — | `200 Stats` по всем сохранённым попыткам пользователя |
 
 ID пользователя и попытки — положительные целые числа. ID задачи и навыка — непустые строки из каталога. Владельца сервис определяет по JWT.
+
+## Авторизация
+
+1. [Подключите PostgreSQL и примените миграции](../../README.md#запуск-fastapi).
+2. В Swagger UI выполните `POST /auth/register`, затем `POST /auth/token` с теми же данными. Оба запроса принимают JSON с полями `username` и `password`.
+3. Вставьте значение `access_token` в **Authorize** без префикса `Bearer`. Вызовите `GET /auth/me` и сравните результат с ответом регистрации.
+
+В [таблице users](../../migrations/versions/0001_users.py) хранятся ID, уникальное имя и хеш пароля Argon2. Срок действия токена задаёт `JWT_TTL_MINUTES`, по умолчанию 60 минут.
 
 ## Состояние сервиса
 
@@ -103,7 +112,7 @@ ID пользователя и попытки — положительные ц�
 | 404 | `task_not_found`, `attempt_not_found` | Задача или предыдущая попытка не найдена |
 | 409 | `username_taken` | Имя пользователя занято |
 | 422 | `validation_error` | Нарушена схема запроса или неверно задан интервал дат |
-| 503 | `model_unavailable`, `storage_unavailable` | Сбой модели, тайм-аут или недоступность хранилища |
+| 503 | `model_unavailable`, `storage_unavailable`, `auth_unavailable` | Сбой модели, недоступность хранилища или отсутствие подходящего ключа JWT |
 
 ## Проверка схем
 
