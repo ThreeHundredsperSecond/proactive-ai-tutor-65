@@ -7,6 +7,7 @@ from sqlalchemy import Engine, create_engine, select
 from sqlalchemy.engine import make_url
 
 from app.core.config import Settings
+from app.db.attempts import AttemptRecord
 from app.db.tasks import TaskRecord
 from app.db.users import UserRecord
 
@@ -36,6 +37,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     def check_database() -> bool:
         with engine.connect() as connection:
             connection.execute(select(UserRecord.id).limit(1))
+            connection.execute(select(AttemptRecord.attempt_id).limit(1))
         return True
 
     def check_catalog() -> bool:
