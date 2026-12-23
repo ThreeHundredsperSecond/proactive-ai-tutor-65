@@ -1,8 +1,24 @@
 import httpx
 
 from app.core.config import Settings
+from app.schemas.api import ModelInfo
 
 from .service import DiagnosisService, ModelUnavailable
+
+
+def diagnosis_info(settings: Settings, service: DiagnosisService | None) -> ModelInfo:
+    """Имя и версия для /info и попыток без идентификатора облачного каталога."""
+    if settings.llm_provider == "yandex":
+        model = (settings.yandex_model or "").strip()
+        if "://" in model:
+            model = ""
+    else:
+        model = settings.qwen_model.strip()
+        if not model and service:
+            model = service.model.rsplit("/", 1)[-1]
+    return ModelInfo(
+        name=model or "не задана", version=settings.llm_version or "не указана"
+    )
 
 
 def configured_service(settings: Settings | None = None) -> DiagnosisService:

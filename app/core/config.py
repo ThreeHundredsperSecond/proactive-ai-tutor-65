@@ -28,6 +28,7 @@ class Settings(BaseSettings):
     yandex_model: str | None = None
     yandex_api_key: SecretStr | None = None
 
+    retrieval_enabled: bool = False
     e5_model: str = "intfloat/multilingual-e5-small"
     e5_revision: str = "614241f622f53c4eeff9890bdc4f31cfecc418b3"
     e5_index_path: Path | None = None

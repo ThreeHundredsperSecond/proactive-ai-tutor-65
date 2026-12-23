@@ -37,7 +37,21 @@ def test_health_without_dependencies() -> None:
     }
 
 
-def test_health_tracks_each_dependency() -> None:
+@pytest.mark.parametrize("enabled", [False, True])
+def test_health_without_search(enabled: bool, monkeypatch: pytest.MonkeyPatch) -> None:
+    if enabled:
+        monkeypatch.setenv("RETRIEVAL_ENABLED", "true")
+    app = create_app()
+    with TestClient(app) as client:
+        for name in ("database", "catalog", "diagnosis"):
+            app.state.health_checks[name] = AsyncMock(return_value=True)
+        response = client.get("/health")
+        assert response.status_code == (503 if enabled else 200)
+        assert response.json()["retrieval"] is False
+
+
+def test_health_tracks_each_dependency(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("RETRIEVAL_ENABLED", "true")
     app = create_app()
     names = ("database", "catalog", "diagnosis", "retrieval")
     checks = {name: AsyncMock(return_value=True) for name in names}

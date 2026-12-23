@@ -33,12 +33,13 @@ def test_local_lifespan(model_http: AsyncMock) -> None:
         assert client.get("/info").json()["diagnosis"]["name"] == "не задана"
         model_http.assert_not_awaited()
 
-        assert client.get("/probe").status_code == 503
+        assert client.get("/probe").json() is True
+        model_http.assert_not_awaited()
         model_http.return_value = httpx.Response(
             200, json={"data": [{"id": "/local/models/qwen"}]}
         )
         health = client.get("/health")
-        assert health.status_code == 503  # БД, каталог и поиск ещё не подключены.
+        assert health.status_code == 503  # БД и каталог ещё не подключены.
         assert health.json()["diagnosis"] is True
         request = model_http.call_args.args[0]
         assert request.method == "GET"
@@ -47,7 +48,7 @@ def test_local_lifespan(model_http: AsyncMock) -> None:
         assert client.get("/info").json()["diagnosis"]["name"] == "qwen"
         assert service.model == "/local/models/qwen"
         assert client.get("/probe").json() is True
-        assert model_http.await_count == 2
+        assert model_http.await_count == 1
     assert service.client.is_closed
     assert app.state.diagnosis is None
     assert "diagnosis" not in app.state.health_checks

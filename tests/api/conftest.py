@@ -17,6 +17,7 @@ def isolate_database(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.chdir(tmp_path)
     monkeypatch.delenv("DATABASE_URL", raising=False)
     monkeypatch.delenv("JWT_SECRET", raising=False)
+    monkeypatch.delenv("RETRIEVAL_ENABLED", raising=False)
 
 
 @pytest.fixture(autouse=True)

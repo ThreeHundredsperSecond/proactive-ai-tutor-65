@@ -149,6 +149,8 @@ class DiagnosisService:
     async def diagnose(self, task: TaskReference, solution: str) -> DiagnosisResult:
         if not solution.strip():
             raise ValueError("Пустая попытка")
+        if not self.model and not await self.ready():
+            raise ModelUnavailable("Не удалось определить модель")
         payload = {
             "condition": task.condition,
             "reference": [{"id": s.id, "result": s.result} for s in task.steps],

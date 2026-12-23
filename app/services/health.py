@@ -8,8 +8,12 @@ Check = Callable[[], Awaitable[bool]]
 logger = logging.getLogger(__name__)
 
 
-async def check_health(checks: Mapping[str, Check]) -> Health:
+async def check_health(
+    checks: Mapping[str, Check], *, retrieval_enabled: bool
+) -> Health:
     async def ready(name: str) -> bool:
+        if name == "retrieval" and not retrieval_enabled:
+            return False
         check = checks.get(name)
         if check is None:
             return False

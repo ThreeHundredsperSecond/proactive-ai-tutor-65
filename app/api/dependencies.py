@@ -70,7 +70,7 @@ CurrentUser = Annotated[User, Depends(get_current_user)]
 
 async def get_diagnosis(request: Request) -> DiagnosisService:
     service: DiagnosisService | None = request.app.state.diagnosis
-    if service is None or (not service.model and not await service.ready()):
+    if service is None:
         raise ModelUnavailable()
     return service
 
