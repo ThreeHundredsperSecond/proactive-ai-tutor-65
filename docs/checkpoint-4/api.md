@@ -104,5 +104,5 @@ ID пользователя и попытки — положительные ц�
 Из корня проекта с Python 3.11+ и `uv` можно запустить [тесты контракта](../../tests/api/test_contract.py) без БД и моделей.
 
 ```bash
-uv run --isolated --with 'pydantic>=2.12,<3' --with pytest python -m pytest -q tests/api/test_contract.py
+uv run --locked pytest -q tests/api/test_contract.py
 ```
