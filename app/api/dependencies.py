@@ -10,6 +10,7 @@ from app.api.errors import APIException
 from app.core.config import Settings
 from app.core.security import token_user_id
 from app.db.users import UserRecord
+from app.diagnosis import DiagnosisService, ModelUnavailable
 from app.schemas.api import ApiError, User
 
 bearer = HTTPBearer(auto_error=False, bearerFormat="JWT")
@@ -65,3 +66,13 @@ def get_current_user(
 
 
 CurrentUser = Annotated[User, Depends(get_current_user)]
+
+
+async def get_diagnosis(request: Request) -> DiagnosisService:
+    service: DiagnosisService | None = request.app.state.diagnosis
+    if service is None or (not service.model and not await service.ready()):
+        raise ModelUnavailable()
+    return service
+
+
+Diagnosis = Annotated[DiagnosisService, Depends(get_diagnosis)]

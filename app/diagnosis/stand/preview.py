@@ -1,23 +1,31 @@
 """Isolated local B4 preview. No authentication or persistent history."""
+from collections.abc import Awaitable, Callable
 from contextlib import asynccontextmanager
+from decimal import Decimal
 from itertools import count
 from time import perf_counter
-from collections.abc import Awaitable, Callable
+from typing import Annotated
 
 from fastapi import Body, FastAPI, HTTPException, Request, Response
 
 from app.schemas.api import (
-    Clarification, Complete, ForwardRequest, ForwardResponse, Hint, Schema, Task,
+    Clarification,
+    Complete,
+    ForwardRequest,
+    ForwardResponse,
+    Hint,
+    Schema,
+    Task,
 )
-from .demo import TASK
+
 from ..provider import configured_service
-from ..service import PROMPT_VERSION
-from ..service import ModelUnavailable, Step, TaskReference
+from ..service import PROMPT_VERSION, ModelUnavailable, Step, TaskReference
+from .demo import TASK
 
 CATALOG = {
     TASK.task_id: ("Показательное уравнение", TASK),
     "demo-01": ("Линейное уравнение", TaskReference(
-        task_id="demo-01", condition="Решите уравнение 3x + 7 = 22.", numeric_answer=5,
+        task_id="demo-01", condition="Решите уравнение 3x + 7 = 22.", numeric_answer=Decimal(5),
         steps=[
             Step(id="s1", result="Вычитаем 7 из обеих частей, 3x = 15.",
                  skill_id="linear_equation", hint="Что получится, если вычесть 7 из обеих частей?"),
@@ -26,7 +34,7 @@ CATALOG = {
         ])),
     "demo-02": ("Площадь прямоугольника", TaskReference(
         task_id="demo-02", condition="Стороны прямоугольника 4 см и 6 см. Найдите площадь в см².",
-        numeric_answer=24, steps=[
+        numeric_answer=Decimal(24), steps=[
             Step(id="s1", result="S = 4 · 6 = 24 см².",
                  hint="Как связана площадь прямоугольника с длинами его сторон?"),
         ])),
@@ -108,10 +116,10 @@ async def task_by_id(task_id: str) -> Task:
 @app.post("/forward", response_model=ForwardResponse,
           responses={404: {"description": "Задача или попытка не найдена"},
                      503: {"description": "Модель недоступна"}})
-async def forward(request: Request, data: ForwardRequest = Body(openapi_examples={
+async def forward(request: Request, data: Annotated[ForwardRequest, Body(openapi_examples={
     "example": {"summary": "Ошибка в показателе степени", "value": {
         "task_id": "2D920F", "solution": "1. Получаю 6^(x-2)=6^x. 2. Поэтому x-2=x и корней нет."}}
-})) -> ForwardResponse:
+})]) -> ForwardResponse:
     if data.task_id not in CATALOG:
         raise HTTPException(404, "task_not_found")
     attempts = app.state.attempts

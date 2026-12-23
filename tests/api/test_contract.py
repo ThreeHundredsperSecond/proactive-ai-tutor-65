@@ -77,9 +77,9 @@ def test_free_text_solution() -> None:
         ForwardRequest.model_validate({"task_id": "demo-01", "steps": ["x = 5"]})
 
 
-def test_hint_without_step_number() -> None:
-    result = CASES["hint"]["response"] | {"first_error_step": None}
-    assert RESPONSE.validate_python(result).first_error_step is None
+def test_hint_with_step_number() -> None:
+    result = CASES["hint"]["response"] | {"first_error_step": 1}
+    assert RESPONSE.validate_python(result).first_error_step == 1
 
 
 @pytest.mark.parametrize(

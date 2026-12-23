@@ -4,11 +4,12 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from app.diagnosis.stand import preview
 from app.diagnosis.service import DiagnosisService
+from app.diagnosis.stand import preview
 
 
-def test_cloud_configuration(monkeypatch):
+def test_cloud_configuration(monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("LLM_PROVIDER", "yandex")
     monkeypatch.delenv("YANDEX_API_KEY", raising=False)
     with pytest.raises(RuntimeError):

@@ -15,38 +15,15 @@
 
 Во всех девяти случаях ответы сервиса совпали по всем полям кроме ID попытки. Подсказку и навык код берёт из карточки. Сырые ответы LLM не сравнивали. У Яндекса восемь запросов заняли 0,31–0,51 с, первый занял 9,59 с. Причину задержки не устанавливали. По одному прогону на провайдера можно проверить работу цепочки. Для оценки качества модели и задержек под нагрузкой данных мало.
 
-## Как подключить к общему FastAPI
+## Диагностика в общем FastAPI
 
-1. В lifespan создайте один клиент. Храните сервис в app.state и передавайте через Depends. При локальном запуске без QWEN_MODEL вызов ready() определяет ID единственной доступной модели. Если модель ещё загружается, повторите проверку при следующем запросе.
-2. Обработчик Богдана проверяет JWT, владельца previous_attempt_id и совпадение задачи. Из каталога Салмана получает TaskReference с task_id, condition, steps и необязательным numeric_answer. В каждом Step нужны id, result, hint и при наличии подтверждённый skill_id. Ученик передаёт только текст решения и идентификаторы.
-3. Вызовите diagnose. Недоступность или ModelUnavailable означает HTTP 503 model_unavailable без записи попытки. Проверьте готовность из общего /health.
-4. Соберите ответ по [контракту](../../docs/checkpoint-4/api.md). Общий сервис отвечает за attempt_id, action, next_task_id и запись попытки с duration_ms в БД.
+В [общем приложении](../main.py) доступны `GET /info` и `GET /health`. Маршрут `POST /forward` пока работает только на [отдельном стенде](stand/preview.py). Таблица результатов выше относится к этому стенду.
 
-```python
-from contextlib import asynccontextmanager
-from fastapi import FastAPI, Request, HTTPException
-from app.diagnosis import configured_service, ModelUnavailable, TaskReference
+[Фабрика](provider.py) получает настройки из [Settings](../core/config.py). [Общий lifespan](../lifespan.py) создаёт один HTTP-клиент на время работы приложения и закрывает его при остановке. Для проверки готовности `service.ready()` запрашивает список моделей без генерации. [Настройка провайдеров](../../docs/checkpoint-4/api.md#состояние-сервиса).
 
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    service = configured_service()
-    async with service.client:
-        app.state.diagnosis = service
-        yield
+В обработчике будущего `/forward` параметр `service: Diagnosis` получит сервис через [Depends](../api/dependencies.py). При пустом `QWEN_MODEL` зависимость пытается определить единственную локальную модель, даже если `/health` ещё не вызывали. [Обработчик ошибок](../api/errors.py) преобразует `ModelUnavailable` в `503 model_unavailable`.
 
-def get_diagnosis(request: Request):
-    return request.app.state.diagnosis
-
-async def check_attempt(service, task: TaskReference, solution: str):
-    try:
-        if not service.model and not await service.ready():
-            raise ModelUnavailable()
-        return await service.diagnose(task, solution)
-    except ModelUnavailable:
-        raise HTTPException(503, "model_unavailable") from None
-```
-
-В существующий lifespan добавьте блок создания сервиса. В параметрах обработчика используйте `service = Depends(get_diagnosis)`. В примере показано преобразование исключения в HTTP-статус. Формат тела ошибки задаёт общий обработчик команды.
+После проверки JWT и связи попыток обработчик передаст в `await service.diagnose(task, solution)` внутреннюю карточку `TaskReference` и текст решения ученика. Общий сервис отвечает за выбор действия, поиск и сохранение попытки по [контракту](../../docs/checkpoint-4/api.md).
 
 | verdict | Действие общего сервиса |
 |---|---|
@@ -61,8 +38,12 @@ async def check_attempt(service, task: TaskReference, solution: str):
 [StubDiagnosis](tests/stub.py) подставляется в тестах через dependency_overrides. Тест задаёт результат. Пустой конструктор имитирует недоступную модель. Заглушка не включается автоматически при сбое. Реальные провайдеры в [provider.py](provider.py) — local и yandex.
 
 ```python
+from app.api.dependencies import get_diagnosis
 from app.diagnosis import DiagnosisResult
 from app.diagnosis.tests.stub import StubDiagnosis
+from app.main import create_app
+
+app = create_app()
 
 stub = StubDiagnosis(DiagnosisResult(
     verdict="incorrect", message="Проверь знак показателя.",
@@ -73,7 +54,7 @@ app.dependency_overrides[get_diagnosis] = lambda: stub
 app.dependency_overrides.pop(get_diagnosis)
 ```
 
-Для тестов без ключа оставьте LLM_PROVIDER=local. В примере lifespan соединение с моделью открывается только при вызове клиента. Если тестируете автономный стенд, его собственные тесты используют [MockTransport](tests/test_preview.py).
+Для тестов без ключа оставьте LLM_PROVIDER=local. В общем приложении соединение с моделью открывается только при вызове клиента. Если тестируете автономный стенд, его собственные тесты используют [MockTransport](tests/test_preview.py).
 
 ## Структура и запуск
 

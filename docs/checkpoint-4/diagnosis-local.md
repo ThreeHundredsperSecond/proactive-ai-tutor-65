@@ -7,9 +7,8 @@
 Из корня репозитория в Bash с Python 3.12. Для контейнера потребуется Docker Engine с Compose и доступ к команде docker.
 
 ```bash
-python3 -m venv .venv
+uv sync --locked
 source .venv/bin/activate
-python -m pip install httpx==0.29.0 pydantic==2.14.4 pytest==9.2.0 fastapi==0.168.4 uvicorn==0.58.0
 bash app/diagnosis/verify.sh --offline
 ```
 

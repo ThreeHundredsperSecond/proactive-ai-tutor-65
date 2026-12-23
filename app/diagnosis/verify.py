@@ -1,7 +1,7 @@
 """Run from the repository root with python -m app.diagnosis.verify."""
 import argparse
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from time import perf_counter
 
@@ -39,7 +39,7 @@ def main():
     if args.repeat < 1:
         parser.error("repeat must be positive")
     folder = Path(__file__).resolve().parent
-    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
     reports = folder / "reports"
     reports.mkdir(exist_ok=True)
     path = reports / f"{stamp}.json"

@@ -10,11 +10,15 @@ router = APIRouter(tags=["Сервис"])
 @router.get("/info", summary="Назначение сервиса и настройки моделей")
 async def info(request: Request) -> Info:
     settings: Settings = request.app.state.settings
-    model = (
-        settings.yandex_model
-        if settings.llm_provider == "yandex"
-        else settings.qwen_model
-    )
+    service = request.app.state.diagnosis
+    if settings.llm_provider == "yandex":
+        model = (settings.yandex_model or "").strip()
+        if "://" in model:
+            model = ""
+    else:
+        model = settings.qwen_model.strip()
+        if not model and service:
+            model = service.model.rsplit("/", 1)[-1]
     return Info(
         description="Проверка решений, подсказки и подбор задач профильного ЕГЭ по математике.",
         diagnosis=ModelInfo(

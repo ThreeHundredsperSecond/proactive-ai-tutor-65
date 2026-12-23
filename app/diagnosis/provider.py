@@ -1,20 +1,40 @@
-import os
-
 import httpx
 
-from .service import DiagnosisService, local_client
+from app.core.config import Settings
+
+from .service import DiagnosisService, ModelUnavailable
 
 
-def configured_service() -> DiagnosisService:
-    provider = os.getenv("LLM_PROVIDER", "local")
-    if provider == "local":
-        return DiagnosisService(local_client(), os.getenv("QWEN_MODEL", ""))
-    if provider != "yandex":
-        raise RuntimeError("LLM_PROVIDER должен быть local или yandex")
-    folder, model, key = (os.getenv(k, "").strip() for k in (
-        "YANDEX_FOLDER_ID", "YANDEX_MODEL", "YANDEX_API_KEY"))
-    if not all((folder, model, key)) or "://" in model:
-        raise RuntimeError("Нужны YANDEX_FOLDER_ID, YANDEX_MODEL без gpt:// и YANDEX_API_KEY")
-    client = httpx.AsyncClient(base_url="https://ai.api.cloud.yandex.net/v1/",
-                               headers={"Authorization": f"Api-Key {key}"}, trust_env=False)
-    return DiagnosisService(client, f"gpt://{folder}/{model}", cloud=True)
+def configured_service(settings: Settings | None = None) -> DiagnosisService:
+    settings = settings or Settings()
+    timeout = settings.qwen_timeout_seconds
+    if settings.llm_provider == "local":
+        client = httpx.AsyncClient(
+            base_url=str(settings.qwen_base_url), trust_env=False
+        )
+        return DiagnosisService(client, settings.qwen_model.strip(), timeout)
+
+    folder = (settings.yandex_folder_id or "").strip()
+    model = (settings.yandex_model or "").strip()
+    key = (
+        settings.yandex_api_key.get_secret_value().strip()
+        if settings.yandex_api_key
+        else ""
+    )
+    if (
+        not folder
+        or not model
+        or "://" in model
+        or not key
+        or not key.isascii()
+        or not key.isprintable()
+    ):
+        raise ModelUnavailable(
+            "Нужны YANDEX_FOLDER_ID, YANDEX_MODEL без gpt:// и YANDEX_API_KEY"
+        )
+    client = httpx.AsyncClient(
+        base_url="https://ai.api.cloud.yandex.net/v1/",
+        headers={"Authorization": f"Api-Key {key}"},
+        trust_env=False,
+    )
+    return DiagnosisService(client, f"gpt://{folder}/{model}", timeout, cloud=True)

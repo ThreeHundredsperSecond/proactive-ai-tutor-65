@@ -1,16 +1,19 @@
 """Single-card integration check. Run with python -m app.diagnosis.stand.demo."""
 import asyncio
 import json
+from decimal import Decimal
 from pathlib import Path
-import os
 from time import perf_counter
 
-from ..service import DiagnosisService, Step, TaskReference, local_client
+from app.core.config import Settings
+
+from ..provider import configured_service
+from ..service import Step, TaskReference
 
 TASK = TaskReference(
     task_id="2D920F",
     condition="Решите уравнение (1/6)^(x-2) = 6^x.",
-    numeric_answer=1,
+    numeric_answer=Decimal(1),
     steps=[
         Step(id="s1", result="(6^(-1))^(x-2) = 6^(2-x)", skill_id="power_laws",
              hint="Как изменится знак показателя, если записать 1/6 как степень шестёрки?"),
@@ -24,15 +27,11 @@ CASES = json.loads(Path(__file__).with_name("demo_cases.json").read_text(encodin
 
 
 async def main():
-    async with local_client() as client:
-        response = await client.get("models")
-        response.raise_for_status()
-        ids = [m["id"] for m in response.json()["data"]]
-        model = os.getenv("QWEN_MODEL") or (ids[0] if len(ids) == 1 else None)
-        if model not in ids:
+    service = configured_service(Settings(llm_provider="local"))
+    async with service.client:
+        if not await service.ready():
             raise SystemExit("Укажите доступный QWEN_MODEL")
-        service = DiagnosisService(client, model)
-        print(model, flush=True)
+        print(service.model, flush=True)
         passed = True
         for solution, expected in CASES:
             start = perf_counter()

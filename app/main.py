@@ -4,7 +4,8 @@ from fastapi.exceptions import RequestValidationError
 from app.api import router
 from app.api.errors import APIException, api_error
 from app.core.config import Settings
-from app.db.session import lifespan
+from app.diagnosis import ModelUnavailable
+from app.lifespan import lifespan
 
 
 def create_app() -> FastAPI:
@@ -12,7 +13,9 @@ def create_app() -> FastAPI:
     app = FastAPI(title=settings.app_title, version="0.1.0", lifespan=lifespan)
     app.state.settings = settings
     app.state.health_checks = {}
+    app.state.diagnosis = None
     app.add_exception_handler(APIException, api_error)
+    app.add_exception_handler(ModelUnavailable, api_error)
     app.add_exception_handler(RequestValidationError, api_error)
     app.include_router(router)
     return app

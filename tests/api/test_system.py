@@ -41,8 +41,8 @@ def test_health_tracks_each_dependency() -> None:
     app = create_app()
     names = ("database", "catalog", "diagnosis", "retrieval")
     checks = {name: AsyncMock(return_value=True) for name in names}
-    app.state.health_checks = checks
     with TestClient(app) as client:
+        app.state.health_checks.update(checks)
         ready = client.get("/health")
         assert ready.status_code == 200
         assert ready.json() == dict.fromkeys(names, True)
