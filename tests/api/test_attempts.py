@@ -1,5 +1,3 @@
-import os
-from collections.abc import Iterator
 from uuid import uuid4
 
 import pytest
@@ -7,7 +5,6 @@ from sqlalchemy import delete, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.core.config import Settings
 from app.db.attempts import (
     AttemptLinkError,
     AttemptRecord,
@@ -15,31 +12,12 @@ from app.db.attempts import (
     get_attempt,
     get_previous_attempt,
 )
-from app.db.session import database_engine
 from app.db.tasks import TaskRecord
 from app.db.users import UserRecord
 from app.schemas.api import Attempt, ForwardRequest, ModelInfo
 
 QWEN = ModelInfo(name="Qwen", version="v1")
 E5 = ModelInfo(name="E5", version="rev1")
-
-
-@pytest.fixture
-def session(monkeypatch: pytest.MonkeyPatch) -> Iterator[Session]:
-    url = os.getenv("TEST_DATABASE_URL")
-    if not url:
-        pytest.skip("Нужна отдельная PostgreSQL с миграциями в TEST_DATABASE_URL")
-    monkeypatch.setenv("DATABASE_URL", url)
-    engine = database_engine(Settings())
-    try:
-        # Внешняя транзакция изолирует данные даже при session.commit() в тесте.
-        with engine.connect() as connection:
-            transaction = connection.begin()
-            with Session(connection, join_transaction_mode="create_savepoint") as db:
-                yield db
-            transaction.rollback()
-    finally:
-        engine.dispose()
 
 
 def new_user(session: Session) -> int:

@@ -6,9 +6,19 @@ from uuid import uuid4
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import delete, insert, select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
 
-from app.db.tasks import TaskRecord
+from app.db.tasks import (
+    TaskRecord,
+    TaskReferenceUnavailable,
+    get_task,
+    get_task_reference,
+    save_task_reference,
+)
 from app.db.users import UserRecord
+from app.diagnosis import TaskReference
+from app.diagnosis.stand.preview import CATALOG
 from app.main import create_app
 
 
@@ -55,7 +65,14 @@ def test_postgres_tasks(
                 values = (
                     task
                     if numeric_answer is None
-                    else task | {"numeric_answer": numeric_answer}
+                    else task
+                    | {
+                        "numeric_answer": numeric_answer,
+                        "reference_steps": [
+                            {"id": "s1", "result": "4x = 15", "hint": "Вычти 7."},
+                            {"id": "s2", "result": "x = 3,75", "hint": "Раздели на 4."},
+                        ],
+                    }
                 )
                 conn.execute(insert(TaskRecord), values)
                 stored = conn.execute(
@@ -79,3 +96,88 @@ def test_postgres_tasks(
                         UserRecord.username == credentials["username"]
                     )
                 )
+
+
+@pytest.mark.parametrize("demo_id", list(CATALOG))
+def test_reference_round_trip(session: Session, demo_id: str) -> None:
+    title, demo = CATALOG[demo_id]
+    task_id = uuid4().hex
+    reference = demo.model_copy(update={"task_id": task_id})
+    assert get_task_reference(session, task_id) is None
+    with pytest.raises(LookupError):
+        save_task_reference(session, reference)
+
+    session.add(TaskRecord(task_id=task_id, title=title, condition=demo.condition))
+    session.flush()
+    with pytest.raises(TaskReferenceUnavailable):
+        get_task_reference(session, task_id)
+    with pytest.raises(ValueError, match="Условие"):
+        save_task_reference(
+            session, reference.model_copy(update={"condition": "Другая задача"})
+        )
+
+    save_task_reference(session, reference)
+    session.commit()
+    session.expunge_all()
+    assert get_task_reference(session, task_id) == reference
+    row = session.get(TaskRecord, task_id)
+    assert row is not None
+    assert row.reference_steps == [
+        step.model_dump(exclude_none=True) for step in reference.steps
+    ]
+    assert row.numeric_answer == reference.numeric_answer
+
+
+def test_reference_preserves_existing_answer(session: Session) -> None:
+    task_id = uuid4().hex
+    title, demo = CATALOG["demo-01"]
+    session.add(
+        TaskRecord(
+            task_id=task_id,
+            title=title,
+            condition=demo.condition,
+            numeric_answer=demo.numeric_answer,
+        )
+    )
+    session.flush()
+    steps_only = TaskReference(
+        task_id=task_id, condition=demo.condition, steps=demo.steps
+    )
+    save_task_reference(session, steps_only)
+    stored = get_task_reference(session, task_id)
+    assert stored is not None and stored.numeric_answer == demo.numeric_answer
+
+
+@pytest.mark.parametrize("invalid", [{}, [], "steps"])
+def test_reference_requires_nonempty_array(session: Session, invalid: object) -> None:
+    with pytest.raises(IntegrityError):
+        session.execute(
+            insert(TaskRecord).values(
+                task_id=uuid4().hex,
+                title="Задача",
+                condition="x = 2",
+                reference_steps=invalid,
+            )
+        )
+
+
+@pytest.mark.parametrize(
+    "steps",
+    [
+        [{"id": "s1", "result": "x = 2"}],
+        [{"id": "s1", "result": "x = 2", "hint": "Проверь знак."}] * 2,
+    ],
+)
+def test_invalid_steps_are_not_used_for_diagnosis(
+    session: Session, steps: list[dict[str, str]]
+) -> None:
+    task_id = uuid4().hex
+    session.add(
+        TaskRecord(
+            task_id=task_id, title="Задача", condition="x = 2", reference_steps=steps
+        )
+    )
+    session.flush()
+    assert get_task(session, task_id) is not None
+    with pytest.raises(TaskReferenceUnavailable):
+        get_task_reference(session, task_id)
