@@ -1,10 +1,11 @@
 import os
 import secrets
+from decimal import Decimal
 from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import delete, insert
+from sqlalchemy import delete, insert, select
 
 from app.db.tasks import TaskRecord
 from app.db.users import UserRecord
@@ -21,7 +22,10 @@ def test_tasks_require_jwt() -> None:
             assert response.json()["code"] == "unauthorized"
 
 
-def test_postgres_tasks(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("numeric_answer", [None, Decimal("3.75")])
+def test_postgres_tasks(
+    monkeypatch: pytest.MonkeyPatch, numeric_answer: Decimal | None
+) -> None:
     url = os.getenv("TEST_DATABASE_URL")
     if not url:
         pytest.skip("Нужна отдельная PostgreSQL с миграциями в TEST_DATABASE_URL")
@@ -31,7 +35,7 @@ def test_postgres_tasks(monkeypatch: pytest.MonkeyPatch) -> None:
     task = {
         "task_id": uuid4().hex,
         "title": "Линейное уравнение",
-        "condition": "Решите уравнение 3x + 7 = 22.",
+        "condition": "Решите уравнение 4x + 7 = 22.",
     }
     credentials = {"username": uuid4().hex, "password": secrets.token_hex(16)}
     with TestClient(app) as client:
@@ -48,7 +52,18 @@ def test_postgres_tasks(monkeypatch: pytest.MonkeyPatch) -> None:
             assert missing.json()["code"] == "task_not_found"
 
             with app.state.engine.begin() as conn:
-                conn.execute(insert(TaskRecord), task)
+                values = (
+                    task
+                    if numeric_answer is None
+                    else task | {"numeric_answer": numeric_answer}
+                )
+                conn.execute(insert(TaskRecord), values)
+                stored = conn.execute(
+                    select(TaskRecord.numeric_answer).where(
+                        TaskRecord.task_id == task["task_id"]
+                    )
+                ).scalar_one()
+                assert stored == numeric_answer
             assert client.get("/health").json()["catalog"] is True
             assert task in client.get("/tasks").json()
             response = client.get(path)

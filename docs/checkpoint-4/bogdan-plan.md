@@ -33,6 +33,8 @@
 - [x] Открыть [GET /info и GET /health](../../app/api/system.py). Проверить ответы `200` и `503` в [тестах](../../tests/api/test_system.py).
 - [x] Подключить PostgreSQL, [миграцию пользователей](../../migrations/versions/0001_users.py) и проверку доступности таблицы `users`.
 - [x] Подключить [таблицу задач](../../migrations/versions/0002_tasks.py) и проверку наличия карточек в каталоге.
+- [x] Добавить необязательное поле [`tasks.numeric_answer`](../../migrations/versions/0003_numeric_answer.py) для диагностики. В публичных карточках ответ скрыт.
+- [ ] [Заполнить проверенные числовые ответы](https://github.com/ThreeHundredsperSecond/proactive-ai-tutor-65/issues/14) для задач из [каталога](https://github.com/ThreeHundredsperSecond/proactive-ai-tutor-65/issues/13).
 - [ ] При интеграции подключить проверки диагностики и поиска к `app.state.health_checks`.
 - [x] Реализовать [регистрацию, выдачу JWT и получение текущего пользователя](../../app/api/auth.py). Проверить [авторизацию](../../tests/api/test_auth.py) с двумя пользователями PostgreSQL.
 - [x] Защитить [GET /tasks и GET /tasks/{id}](../../app/api/tasks.py). Проверить [выдачу карточек по JWT](../../tests/api/test_tasks.py).

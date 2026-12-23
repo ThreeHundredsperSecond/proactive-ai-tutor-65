@@ -1,4 +1,6 @@
-from sqlalchemy import select
+from decimal import Decimal
+
+from sqlalchemy import Numeric, select
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from app.db import Base
@@ -12,6 +14,8 @@ class TaskRecord(Base):
     task_id: Mapped[str] = mapped_column(primary_key=True)
     title: Mapped[str]
     condition: Mapped[str]
+    # TODO: заполнить проверенные эталонные ответы — https://github.com/ThreeHundredsperSecond/proactive-ai-tutor-65/issues/14
+    numeric_answer: Mapped[Decimal | None] = mapped_column(Numeric)
 
 
 def list_tasks(session: Session) -> list[Task]:
