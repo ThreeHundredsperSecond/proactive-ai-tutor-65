@@ -82,14 +82,57 @@
 
 ## Запуск FastAPI
 
-Нужны Python 3.11+, `uv` и PostgreSQL. В корне проекта скопируйте [.env.example](.env.example) в `.env`. В `DATABASE_URL` укажите адрес созданной БД, в `JWT_SECRET` — результат команды `uv run --locked python -c "import secrets; print(secrets.token_hex(32))"`. Переменные окружения имеют приоритет.
+### Docker Compose
+
+Нужны Docker с Compose v2 и доступ к выбранной модели. Для проверки авторизации и каталога модель можно подключить позже.
+
+1. Если в корне ещё нет `.env`, скопируйте [.env.example](.env.example) командой `cp -n .env.example .env`. Задайте разные значения для `POSTGRES_PASSWORD` и `JWT_SECRET`. Для каждого выполните `openssl rand -hex 32`. Сохраните пароль БД для повторных запусков с тем же томом.
+2. Выберите провайдера диагностики. Для Yandex AI Studio задайте `LLM_PROVIDER=yandex`, `YANDEX_FOLDER_ID`, `YANDEX_MODEL` без префикса `gpt://` и `YANDEX_API_KEY`. Для локального сервера задайте `LLM_PROVIDER=local`. Пустой `QWEN_BASE_URL` в Compose означает `http://host.docker.internal:18094/v1/`. Если указан `127.0.0.1`, это адрес самого контейнера. Убедитесь, что [сервер модели](docs/checkpoint-4/diagnosis-local.md) доступен из Docker.
+3. Из корня проекта запустите [Compose](compose.yaml).
+
+```bash
+docker compose up --build -d --wait
+docker compose ps
+```
+
+Compose ждёт готовности БД. [Скрипт запуска](docker/start.sh) применяет миграции Alembic, [загружает три задачи](app/db/seed_demo.py) со стенда и запускает API. Уже существующие карточки сохраняются. Чтобы пропустить загрузку, установите `SEED_DEMO_TASKS=false`. Compose сам задаёт адрес PostgreSQL 17 внутри сети контейнеров. Порт БД на хосте закрыт.
+
+Откройте [Swagger UI](http://127.0.0.1:8000/docs). Для другого порта задайте `API_PORT` в `.env`. Docker проверяет доступность процесса через `GET /info`. Отдельная [проверка готовности](docs/checkpoint-4/api.md#состояние-сервиса) в `GET /health` запрашивает список моделей без генерации. При недоступной модели она вернёт `503`. По умолчанию `RETRIEVAL_ENABLED=false`, поэтому готовность сервиса не зависит от E5.
+
+### Проверка через HTTP
+
+В Swagger UI пройдите [регистрацию и вход](docs/checkpoint-4/api.md#авторизация), нажмите **Authorize** и вставьте `access_token`. Откройте `GET /tasks`. Те же шаги через `curl` для локального тестового пользователя можно выполнить в Bash или Zsh с Python 3.
+
+```bash
+base=http://127.0.0.1:8000
+curl -sS "$base/health"
+credentials=$(python3 -c 'import json, secrets; print(json.dumps(dict(username="demo-"+secrets.token_hex(4), password=secrets.token_hex(16))))')
+curl -fsS "$base/auth/register" -H 'Content-Type: application/json' -d "$credentials"
+token=$(curl -fsS "$base/auth/token" -H 'Content-Type: application/json' -d "$credentials" | python3 -c 'import json, sys; print(json.load(sys.stdin)["access_token"])')
+curl -fsS "$base/tasks" -H "Authorization: Bearer $token"
+```
+
+Следующий запрос к [`POST /forward`](docs/checkpoint-4/api.md#post-forward) вызывает модель. При выборе Yandex текст решения и эталонные шаги отправляются в облако.
+
+```bash
+curl -sS "$base/forward" -H "Authorization: Bearer $token" \
+  -H 'Content-Type: application/json' \
+  -d '{"task_id":"demo-01","solution":"Получаю 3x = 22 + 7, значит x = 29/3."}'
+```
+
+При повторной попытке передайте полученный `attempt_id` в поле `previous_attempt_id`. При отключённом поиске верное решение завершает задачу без рекомендации.
+
+Для просмотра логов используйте `docker compose logs -f api`. Команда `docker compose down` останавливает сервис и сохраняет том `postgres_data` с пользователями, задачами и попытками. Для повторного запуска или применения изменений в `.env` выполните `docker compose up --build -d --wait`.
+
+### Запуск без Docker Compose
+
+Нужны Python 3.11+, `uv`, отдельная PostgreSQL, `DATABASE_URL` и `JWT_SECRET` в `.env`. При пустом `QWEN_BASE_URL` локальный провайдер использует `http://127.0.0.1:18094/v1/`. Команду загрузки демонстрационных задач можно пропустить.
 
 ```bash
 uv run --locked alembic upgrade head
+uv run --locked python -m app.db.seed_demo
 uv run --locked uvicorn app.main:app --reload
 ```
-
-В [Swagger UI](http://127.0.0.1:8000/docs) пройдите [регистрацию и вход](docs/checkpoint-4/api.md#авторизация), затем откройте [список задач и карточку по ID](docs/checkpoint-4/api.md#получение-задач). Миграция создаёт пустой каталог. [Проверка диагностики](docs/checkpoint-4/api.md#состояние-сервиса) в `GET /health` запрашивает список моделей без генерации. Для [проверки решения через `POST /forward`](docs/checkpoint-4/api.md#post-forward) нужны задача с эталонными шагами в PostgreSQL и доступ к модели диагностики. По умолчанию `RETRIEVAL_ENABLED=false`, поэтому верное решение завершает задачу без рекомендации, а готовность сервиса не зависит от E5.
 
 Проверки сервиса (`app/`) и тестов API (`tests/api/`)
 

@@ -1,7 +1,6 @@
 """Isolated local B4 preview. No authentication or persistent history."""
 from collections.abc import Awaitable, Callable
 from contextlib import asynccontextmanager
-from decimal import Decimal
 from itertools import count
 from time import perf_counter
 from typing import Annotated
@@ -19,26 +18,8 @@ from app.schemas.api import (
 )
 
 from ..provider import configured_service
-from ..service import PROMPT_VERSION, ModelUnavailable, Step, TaskReference
-from .demo import TASK
-
-CATALOG = {
-    TASK.task_id: ("Показательное уравнение", TASK),
-    "demo-01": ("Линейное уравнение", TaskReference(
-        task_id="demo-01", condition="Решите уравнение 3x + 7 = 22.", numeric_answer=Decimal(5),
-        steps=[
-            Step(id="s1", result="Вычитаем 7 из обеих частей, 3x = 15.",
-                 skill_id="linear_equation", hint="Что получится, если вычесть 7 из обеих частей?"),
-            Step(id="s2", result="Делим обе части на 3, x = 5.",
-                 skill_id="linear_equation", hint="На какое число нужно разделить обе части, чтобы остался x?"),
-        ])),
-    "demo-02": ("Площадь прямоугольника", TaskReference(
-        task_id="demo-02", condition="Стороны прямоугольника 4 см и 6 см. Найдите площадь в см².",
-        numeric_answer=Decimal(24), steps=[
-            Step(id="s1", result="S = 4 · 6 = 24 см².",
-                 hint="Как связана площадь прямоугольника с длинами его сторон?"),
-        ])),
-}
+from ..service import PROMPT_VERSION, ModelUnavailable
+from .catalog import CATALOG
 
 
 @asynccontextmanager

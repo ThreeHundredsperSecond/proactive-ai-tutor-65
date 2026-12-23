@@ -9,6 +9,7 @@ from sqlalchemy import delete, insert, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.db.seed_demo import seed_demo
 from app.db.tasks import (
     TaskRecord,
     TaskReferenceUnavailable,
@@ -18,7 +19,7 @@ from app.db.tasks import (
 )
 from app.db.users import UserRecord
 from app.diagnosis import TaskReference
-from app.diagnosis.stand.preview import CATALOG
+from app.diagnosis.stand.catalog import CATALOG
 from app.main import create_app
 
 
@@ -96,6 +97,28 @@ def test_postgres_tasks(
                         UserRecord.username == credentials["username"]
                     )
                 )
+
+
+def test_seed_demo_preserves_existing_tasks(
+    session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    key = uuid4().hex
+    title, demo = CATALOG["demo-01"]
+    reference = demo.model_copy(update={"task_id": key})
+    monkeypatch.setattr("app.db.seed_demo.CATALOG", {key: (title, reference)})
+    assert seed_demo(session) == 1
+    session.commit()
+    assert get_task_reference(session, key) == reference
+
+    record = session.get(TaskRecord, key)
+    assert record is not None
+    record.title = "Обновлённое задание"
+    record.numeric_answer = None
+    session.commit()
+    assert seed_demo(session) == 0
+    session.refresh(record)
+    assert record.title == "Обновлённое задание"
+    assert record.numeric_answer is None
 
 
 @pytest.mark.parametrize("demo_id", list(CATALOG))

@@ -1,28 +1,14 @@
 """Single-card integration check. Run with python -m app.diagnosis.stand.demo."""
 import asyncio
 import json
-from decimal import Decimal
 from pathlib import Path
 from time import perf_counter
 
 from app.core.config import Settings
 
 from ..provider import configured_service
-from ..service import Step, TaskReference
+from .catalog import TASK
 
-TASK = TaskReference(
-    task_id="2D920F",
-    condition="Решите уравнение (1/6)^(x-2) = 6^x.",
-    numeric_answer=Decimal(1),
-    steps=[
-        Step(id="s1", result="(6^(-1))^(x-2) = 6^(2-x)", skill_id="power_laws",
-             hint="Как изменится знак показателя, если записать 1/6 как степень шестёрки?"),
-        Step(id="s2", result="6^(2-x) = 6^x, поэтому 2-x = x",
-             hint="Что можно сказать о показателях равных степеней с основанием 6?"),
-        Step(id="s3", result="2 = 2x, x = 1", skill_id="linear_equation",
-             hint="Проверь, с каким знаком ты перенёс слагаемое с x."),
-    ],
-)
 CASES = json.loads(Path(__file__).with_name("demo_cases.json").read_text(encoding="utf-8"))
 
 

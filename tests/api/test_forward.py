@@ -17,7 +17,7 @@ from app.db.attempts import AttemptRecord, get_attempt
 from app.db.tasks import TaskRecord, save_task_reference
 from app.db.users import UserRecord
 from app.diagnosis.service import PROMPT_VERSION
-from app.diagnosis.stand.preview import CATALOG
+from app.diagnosis.stand.catalog import CATALOG
 from app.main import create_app
 
 
