@@ -10,7 +10,6 @@ from app.diagnosis import TaskReference
 from app.schemas.api import Task
 
 
-# TODO: загрузить задания в PostgreSQL — https://github.com/ThreeHundredsperSecond/proactive-ai-tutor-65/issues/13
 class TaskRecord(Base):
     __tablename__ = "tasks"
     __table_args__ = (
@@ -23,7 +22,6 @@ class TaskRecord(Base):
     task_id: Mapped[str] = mapped_column(primary_key=True)
     title: Mapped[str]
     condition: Mapped[str]
-    # TODO: заполнить проверенные эталонные ответы — https://github.com/ThreeHundredsperSecond/proactive-ai-tutor-65/issues/14
     numeric_answer: Mapped[Decimal | None] = mapped_column(Numeric)
     reference_steps: Mapped[list[dict[str, str | None]] | None] = mapped_column(
         JSONB(none_as_null=True)

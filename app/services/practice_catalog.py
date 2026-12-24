@@ -4,7 +4,6 @@ from app.diagnosis import TaskReference
 from app.diagnosis.stand.catalog import CATALOG as DEMO_CATALOG
 from app.services.fipi_catalog import FIPI_CATALOG, FIPI_GROUPS, FIPI_SKILLS
 
-# Демонстрационные задачи стенда и задачи ФИПИ с проверенными ответами.
 CATALOG: dict[str, tuple[str, TaskReference]] = {**DEMO_CATALOG, **FIPI_CATALOG}
 
 

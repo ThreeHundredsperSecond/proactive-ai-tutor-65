@@ -34,7 +34,8 @@ def test_card_matches_bank_and_hides_answer(task_id: str) -> None:
     assert source["assets"] == []
     assert "[Рисунок]" not in task.condition
     assert title and task.numeric_answer is not None
-    assert task.numeric_answer == task.numeric_answer.normalize()
+    # в карточке нет лишних нулей вроде 0.50
+    assert format(task.numeric_answer.normalize(), "f") == str(task.numeric_answer)
 
     answer = str(task.numeric_answer).replace(".", ",")
     assert 1 <= len(task.steps) <= 4

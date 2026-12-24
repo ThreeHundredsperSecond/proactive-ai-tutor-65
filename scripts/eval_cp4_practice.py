@@ -15,7 +15,8 @@ from app.core.config import Settings
 from app.services.practice_catalog import CATALOG, SKILLS
 from app.services.retrieval import PracticeSearch
 
-OUT = Path("research/checkpoint-4/practice/cases.csv")
+ROOT = Path(__file__).resolve().parents[1]
+OUT = ROOT / "research/checkpoint-4/practice/cases.csv"
 
 search = PracticeSearch(Settings(), create_engine("sqlite://"))
 cards = search.cards
@@ -28,7 +29,7 @@ def dot(a: list[float], b: list[float]) -> float:
 
 
 def others(source_id: str) -> list[str]:
-    """Кандидаты без самой задачи и без её семейства, как в сервисе."""
+    """Все карточки каталога, кроме самой задачи и её семейства."""
     family = cards[source_id]["family"]
     return [k for k in cards if k != source_id and cards[k]["family"] != family]
 
@@ -47,24 +48,20 @@ for source_id in sorted(cards):
     query = vectors["query/" + source_id]
     step_skills = sorted({s.skill_id for s in task.steps if s.skill_id})
     for skill in [*step_skills, None]:
-        ranked = search.rank(task, skill, everything)
-        service = ranked[0][0] if ranked else None
-        pool = others(source_id)
-
+        # список кандидатов берётся из PracticeSearch.rank
+        allowed = [k for k, _ in search.rank(task, skill, everything)]
+        service = allowed[0] if allowed else None
+        same_filter = no_filter = name_only = None
         if skill:
-            filtered = [k for k in pool if skill in cards[k]["skills"]]
-            same_filter = best(filtered, query)
+            pool = others(source_id)
+            same_filter = best(allowed, query)
             no_filter = best(pool, query)
             name_only = best(pool, vectors["skill/" + skill])
-        else:
-            topic = cards[source_id]["topic"]
-            filtered = [k for k in pool if cards[k]["topic"] == topic]
-            same_filter = no_filter = name_only = None
         rows.append(
             {
                 "source": source_id,
                 "skill": skill or "",
-                "candidates": str(len(filtered)),
+                "candidates": str(len(allowed)),
                 "service": service or "",
                 "condition_in_filter": same_filter or "",
                 "condition_no_filter": no_filter or "",
@@ -113,4 +110,4 @@ print(
 )
 empty = sorted({r["skill"] for r in with_skill if not r["service"]})
 print("навыки без единой задачи для практики:", ", ".join(empty) or "нет")
-print("таблица случаев:", OUT)
+print("таблица случаев:", OUT.relative_to(ROOT))
