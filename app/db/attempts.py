@@ -71,11 +71,17 @@ class AttemptRecord(Base):
     retrieval_model: Mapped[str | None]
     retrieval_revision: Mapped[str | None]
 
-    def to_attempt(self, session: Session) -> Attempt:
+    def to_attempt(
+        self, session: Session, *, after_hint: bool | None = None
+    ) -> Attempt:
         return Attempt(
             request=ForwardRequest.model_validate(self, from_attributes=True),
             result=_response.validate_python(self, from_attributes=True),
-            after_hint=_had_hint(session, self.previous_attempt_id),
+            after_hint=(
+                _had_hint(session, self.previous_attempt_id)
+                if after_hint is None
+                else after_hint
+            ),
             created_at=self.created_at,
             duration_ms=self.duration_ms,
         )
@@ -91,6 +97,28 @@ def _had_hint(session: Session, previous_id: int | None) -> bool:
         steps.join(chain, AttemptRecord.attempt_id == chain.c.previous_attempt_id)
     )
     return bool(session.scalar(select(exists().where(chain.c.action == "hint"))))
+
+
+def latest_skill(session: Session, user_id: int, previous_id: int | None) -> str | None:
+    if previous_id is None:
+        return None
+    fields = select(
+        AttemptRecord.attempt_id,
+        AttemptRecord.previous_attempt_id,
+        AttemptRecord.suggested_skill_id,
+        AttemptRecord.action,
+    ).where(AttemptRecord.user_id == user_id)
+    chain = fields.where(AttemptRecord.attempt_id == previous_id).cte(recursive=True)
+    chain = chain.union_all(
+        fields.join(chain, AttemptRecord.attempt_id == chain.c.previous_attempt_id)
+    )
+    # The DB enforces previous_attempt_id < attempt_id.
+    return session.scalar(
+        select(chain.c.suggested_skill_id)
+        .where(chain.c.action == "hint", chain.c.suggested_skill_id.is_not(None))
+        .order_by(chain.c.attempt_id.desc())
+        .limit(1)
+    )
 
 
 class AttemptLinkError(ValueError):

@@ -24,7 +24,12 @@ async def forward(
 ) -> ForwardResponse:
     try:
         return await service.check_solution(
-            data, user.user_id, session, diagnosis, request.app.state.settings
+            data,
+            user.user_id,
+            session,
+            diagnosis,
+            request.app.state.settings,
+            request.app.state.retrieval,
         )
     except AttemptLinkError as exc:
         status, message = {

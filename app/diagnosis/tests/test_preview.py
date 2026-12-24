@@ -61,7 +61,7 @@ def test_local_preview(monkeypatch):
         assert client.get("/docs").status_code == 200
         assert client.get("/health").status_code == 200
         assert client.get("/info").json()["model"] == "test"
-        assert len(client.get("/tasks").json()) == 3
+        assert len(client.get("/tasks").json()) == len(preview.CATALOG)
         assert "steps" not in client.get("/tasks/demo-01").json()
         assert client.post("/forward", json={}).status_code == 422
         data = {"task_id": "demo-01", "solution": "x=5"}

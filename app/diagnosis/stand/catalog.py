@@ -30,6 +30,87 @@ TASK = TaskReference(
 )
 
 CATALOG = {
+    "practice-01": (
+        "Умножение степеней",
+        TaskReference(
+            task_id="practice-01",
+            condition="Решите уравнение 2^x · 2^3 = 64.",
+            numeric_answer=Decimal(3),
+            steps=[
+                Step(
+                    id="s1",
+                    result="2^(x+3) = 2^6",
+                    skill_id="power_laws",
+                    hint="Как объединить множители с одинаковым основанием?",
+                ),
+                Step(
+                    id="s2",
+                    result="x+3=6, x=3",
+                    skill_id="linear_equation",
+                    hint="Сравни показатели степеней и вырази x.",
+                ),
+            ],
+        ),
+    ),
+    "practice-02": (
+        "Степень степени",
+        TaskReference(
+            task_id="practice-02",
+            condition="Решите уравнение (3^x)^2 = 81.",
+            numeric_answer=Decimal(2),
+            steps=[
+                Step(
+                    id="s1",
+                    result="3^(2x) = 3^4",
+                    skill_id="power_laws",
+                    hint="Как меняется показатель при возведении степени в степень?",
+                ),
+                Step(
+                    id="s2",
+                    result="2x=4, x=2",
+                    skill_id="linear_equation",
+                    hint="Приравняй показатели и раздели обе части на коэффициент при x.",
+                ),
+            ],
+        ),
+    ),
+    "practice-03": (
+        "Линейное уравнение со скобками",
+        TaskReference(
+            task_id="practice-03",
+            condition="Решите уравнение 4(x − 2) = 2x + 6.",
+            numeric_answer=Decimal(7),
+            steps=[
+                Step(
+                    id="s1",
+                    result="4x−8=2x+6",
+                    hint="Умножь каждое слагаемое в скобках на 4.",
+                ),
+                Step(
+                    id="s2",
+                    result="2x=14, x=7",
+                    skill_id="linear_equation",
+                    hint="Собери слагаемые с x в одной части, числа в другой.",
+                ),
+            ],
+        ),
+    ),
+    "practice-04": (
+        "Линейное уравнение с дробью",
+        TaskReference(
+            task_id="practice-04",
+            condition="Решите уравнение (x + 5)/3 = 4.",
+            numeric_answer=Decimal(7),
+            steps=[
+                Step(
+                    id="s1",
+                    result="x+5=12, x=7",
+                    skill_id="linear_equation",
+                    hint="Умножь обе части уравнения на знаменатель.",
+                ),
+            ],
+        ),
+    ),
     TASK.task_id: ("Показательное уравнение", TASK),
     "demo-01": (
         "Линейное уравнение",

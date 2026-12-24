@@ -10,11 +10,12 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+from starlette.datastructures import State
 
 from app.api.dependencies import get_session
 from app.core.security import issue_token
 from app.db.attempts import AttemptRecord, get_attempt
-from app.db.tasks import TaskRecord, save_task_reference
+from app.db.tasks import TaskRecord, get_task_reference, save_task_reference
 from app.db.users import UserRecord
 from app.diagnosis.service import PROMPT_VERSION
 from app.diagnosis.stand.catalog import CATALOG
@@ -242,4 +243,150 @@ def test_unavailable_does_not_save(
     assert (
         session.scalar(select(AttemptRecord).where(AttemptRecord.user_id == user_id))
         is None
+    )
+
+
+def state_of(client: TestClient) -> State:
+    assert isinstance(client.app, FastAPI)
+    return client.app.state
+
+
+def enable_search(client: TestClient) -> None:
+    state = state_of(client)
+    state.settings.retrieval_enabled = True
+    state.retrieval = AsyncMock()
+
+
+def test_retrieval_saves_version_and_next_task(
+    client: TestClient,
+    task_id: str,
+    session: Session,
+    user_id: int,
+    model_http: AsyncMock,
+) -> None:
+    enable_search(client)
+    next_task_id = add_demo(session, "demo-02")
+    session.commit()
+    state_of(client).retrieval.recommend.return_value = next_task_id
+    model_http.side_effect = [
+        httpx.Response(200, json={"data": [{"id": "qwen"}]}),
+        assessment("correct"),
+    ]
+
+    response = client.post("/forward", json={"task_id": task_id, "solution": "x = 5"})
+
+    assert response.status_code == 200
+    assert response.json()["action"] == "practice"
+    assert response.json()["next_task_id"] == next_task_id
+    state_of(client).retrieval.recommend.assert_awaited_once_with(
+        get_task_reference(session, task_id), None
+    )
+    row = session.get(AttemptRecord, response.json()["attempt_id"])
+    assert row and row.next_task_id == next_task_id
+    assert (row.retrieval_model, row.retrieval_revision) == (
+        state_of(client).settings.e5_model,
+        state_of(client).settings.e5_revision,
+    )
+
+    fetched = client.get(f"/tasks/{next_task_id}")
+    assert fetched.status_code == 200
+    assert fetched.json()["task_id"] == next_task_id
+
+
+def test_retrieval_without_recommendation_completes(
+    client: TestClient, task_id: str, model_http: AsyncMock, session: Session
+) -> None:
+    enable_search(client)
+    state_of(client).retrieval.recommend.return_value = None
+    model_http.side_effect = [
+        httpx.Response(200, json={"data": [{"id": "qwen"}]}),
+        assessment("correct"),
+    ]
+    response = client.post("/forward", json={"task_id": task_id, "solution": "x = 5"})
+    assert response.status_code == 200
+    assert response.json()["action"] == "complete"
+    assert response.json()["next_task_id"] is None
+    row = session.get(AttemptRecord, response.json()["attempt_id"])
+    assert row and row.retrieval_model == state_of(client).settings.e5_model
+
+
+def test_retrieval_timeout_does_not_save(
+    client: TestClient,
+    task_id: str,
+    session: Session,
+    user_id: int,
+    model_http: AsyncMock,
+) -> None:
+    enable_search(client)
+    state_of(client).retrieval.recommend.side_effect = TimeoutError
+    model_http.side_effect = [
+        httpx.Response(200, json={"data": [{"id": "qwen"}]}),
+        assessment("correct"),
+    ]
+    response = client.post("/forward", json={"task_id": task_id, "solution": "x = 5"})
+    assert response.status_code == 503
+    assert response.json()["code"] == "model_unavailable"
+    assert (
+        session.scalar(select(AttemptRecord).where(AttemptRecord.user_id == user_id))
+        is None
+    )
+
+
+def test_retrieval_not_called_for_hint_or_clarification(
+    client: TestClient, task_id: str, model_http: AsyncMock
+) -> None:
+    enable_search(client)
+    model_http.side_effect = [
+        httpx.Response(200, json={"data": [{"id": "qwen"}]}),
+        assessment("incorrect", "wrong", "s1"),
+    ]
+    hint = client.post("/forward", json={"task_id": task_id, "solution": "wrong"})
+    assert hint.status_code == 200 and hint.json()["action"] == "hint"
+    state_of(client).retrieval.recommend.assert_not_awaited()
+
+    model_http.side_effect = [
+        assessment("uncertain"),
+    ]
+    unclear = client.post("/forward", json={"task_id": task_id, "solution": "unclear"})
+    assert unclear.status_code == 200 and unclear.json()["action"] == "clarify"
+    state_of(client).retrieval.recommend.assert_not_awaited()
+
+
+def test_retrieval_not_called_when_disabled(
+    client: TestClient, task_id: str, model_http: AsyncMock
+) -> None:
+    enable_search(client)
+    state_of(client).settings.retrieval_enabled = False
+    model_http.side_effect = [
+        httpx.Response(200, json={"data": [{"id": "qwen"}]}),
+        assessment("correct"),
+    ]
+    response = client.post("/forward", json={"task_id": task_id, "solution": "x = 5"})
+    assert response.status_code == 200 and response.json()["action"] == "complete"
+    state_of(client).retrieval.recommend.assert_not_awaited()
+
+
+def test_retrieval_uses_skill_from_previous_attempt(
+    client: TestClient, task_id: str, session: Session, model_http: AsyncMock
+) -> None:
+    enable_search(client)
+    model_http.side_effect = [
+        httpx.Response(200, json={"data": [{"id": "qwen"}]}),
+        assessment("incorrect", "wrong", "s1"),
+        assessment("correct"),
+    ]
+    first = client.post("/forward", json={"task_id": task_id, "solution": "wrong"})
+    assert first.status_code == 200
+    state_of(client).retrieval.recommend.return_value = None
+    second = client.post(
+        "/forward",
+        json={
+            "task_id": task_id,
+            "solution": "x = 5",
+            "previous_attempt_id": first.json()["attempt_id"],
+        },
+    )
+    assert second.status_code == 200
+    state_of(client).retrieval.recommend.assert_awaited_once_with(
+        get_task_reference(session, task_id), "linear_equation"
     )
