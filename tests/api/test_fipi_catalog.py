@@ -38,11 +38,12 @@ def test_card_matches_bank_and_hides_answer(task_id: str) -> None:
     assert format(task.numeric_answer.normalize(), "f") == str(task.numeric_answer)
 
     answer = str(task.numeric_answer).replace(".", ",")
+    # ответ ищем как отдельное число, 6 внутри 36 или 0,6 не считается
+    number = re.compile(rf"(?<!\d)(?<!\d,){re.escape(answer)}(?!,?\d)")
     assert 1 <= len(task.steps) <= 4
-    assert answer in task.steps[-1].result.replace(".", ",")
+    assert number.search(task.steps[-1].result.replace(".", ","))
     for step in task.steps:
-        # подсказка не должна содержать итоговый ответ как отдельное число
-        assert not re.search(rf"(?<![\d,]){re.escape(answer)}(?![\d,])", step.hint)
+        assert not number.search(step.hint.replace(".", ","))
         assert step.skill_id is None or step.skill_id in SKILLS
 
 

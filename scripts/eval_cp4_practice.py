@@ -46,16 +46,15 @@ rows: list[dict[str, str]] = []
 for source_id in sorted(cards):
     task = CATALOG[source_id][1]
     query = vectors["query/" + source_id]
-    step_skills = sorted({s.skill_id for s in task.steps if s.skill_id})
-    for skill in [*step_skills, None]:
-        # список кандидатов берётся из PracticeSearch.rank
+    pool = others(source_id)
+    closest = best(pool, query)
+    for skill in [*cards[source_id]["skills"], None]:
         allowed = [k for k, _ in search.rank(task, skill, everything)]
         service = allowed[0] if allowed else None
         same_filter = no_filter = name_only = None
         if skill:
-            pool = others(source_id)
             same_filter = best(allowed, query)
-            no_filter = best(pool, query)
+            no_filter = closest
             name_only = best(pool, vectors["skill/" + skill])
         rows.append(
             {
