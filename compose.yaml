@@ -1,0 +1,54 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: tutor
+      POSTGRES_USER: tutor
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Задайте POSTGRES_PASSWORD в .env}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "tutor", "-d", "tutor"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${API_PORT:-8000}:8000"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      # Пароль передаём драйверу PostgreSQL отдельно, без кодирования в URL.
+      DATABASE_URL: postgresql+psycopg://tutor@db:5432/tutor
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Задайте POSTGRES_PASSWORD в .env}
+      SEED_DEMO_TASKS: ${SEED_DEMO_TASKS:-true}
+      JWT_SECRET: ${JWT_SECRET:?Задайте JWT_SECRET в .env}
+      APP_TITLE: ${APP_TITLE:-}
+      JWT_TTL_MINUTES: ${JWT_TTL_MINUTES:-}
+      LLM_PROVIDER: ${LLM_PROVIDER:-}
+      LLM_VERSION: ${LLM_VERSION:-}
+      QWEN_BASE_URL: ${QWEN_BASE_URL:-http://host.docker.internal:18094/v1/}
+      QWEN_MODEL: ${QWEN_MODEL:-}
+      QWEN_TIMEOUT_SECONDS: ${QWEN_TIMEOUT_SECONDS:-}
+      YANDEX_FOLDER_ID: ${YANDEX_FOLDER_ID:-}
+      YANDEX_MODEL: ${YANDEX_MODEL:-}
+      YANDEX_API_KEY: ${YANDEX_API_KEY:-}
+      RETRIEVAL_ENABLED: ${RETRIEVAL_ENABLED:-}
+      E5_MODEL: ${E5_MODEL:-}
+      E5_REVISION: ${E5_REVISION:-}
+      E5_INDEX_PATH: ${E5_INDEX_PATH:-}
+    healthcheck:
+      # Для проверки процесса не нужно обращаться к внешнему провайдеру.
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/info', timeout=2).close()"]
+      interval: 10s
+      timeout: 3s
+      start_period: 10s
+      retries: 5
+
+volumes:
+  postgres_data:

@@ -1,0 +1,18 @@
+name: tutor-cp4
+services:
+  tutor:
+    build:
+      context: ../../..
+      dockerfile: app/diagnosis/stand/Dockerfile
+    network_mode: host
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      LLM_PROVIDER: ${LLM_PROVIDER:-local}
+      QWEN_BASE_URL: ${QWEN_BASE_URL:-http://127.0.0.1:18094/v1/}
+      QWEN_MODEL: ${QWEN_MODEL:-}
+      QWEN_TIMEOUT_SECONDS: ${QWEN_TIMEOUT_SECONDS:-60}
+      YANDEX_FOLDER_ID: ${YANDEX_FOLDER_ID:-}
+      YANDEX_MODEL: ${YANDEX_MODEL:-}
+      YANDEX_API_KEY: ${YANDEX_API_KEY:-}
