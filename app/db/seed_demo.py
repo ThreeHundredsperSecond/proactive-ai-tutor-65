@@ -1,4 +1,4 @@
-"""Добавить отсутствующие демонстрационные карточки после миграций."""
+"""Добавить отсутствующие карточки каталога после миграций."""
 
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from app.core.config import Settings
 from app.db.session import database_engine
 from app.db.tasks import TaskRecord, save_task_reference
-from app.diagnosis.stand.catalog import CATALOG
+from app.services.practice_catalog import CATALOG
 
 
 def seed_demo(session: Session) -> int:
@@ -29,6 +29,6 @@ if __name__ == "__main__":
     try:
         with Session(engine) as session, session.begin():
             count = seed_demo(session)
-        print(f"Добавлено демонстрационных задач: {count}")
+        print(f"Добавлено задач: {count}")
     finally:
         engine.dispose()

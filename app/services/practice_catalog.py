@@ -1,6 +1,11 @@
 from typing import TypedDict
 
-from app.diagnosis.stand.catalog import CATALOG
+from app.diagnosis import TaskReference
+from app.diagnosis.stand.catalog import CATALOG as DEMO_CATALOG
+from app.services.fipi_catalog import FIPI_CATALOG, FIPI_GROUPS, FIPI_SKILLS
+
+# Демонстрационные задачи стенда и задачи ФИПИ с проверенными ответами.
+CATALOG: dict[str, tuple[str, TaskReference]] = {**DEMO_CATALOG, **FIPI_CATALOG}
 
 
 class Card(TypedDict):
@@ -20,8 +25,10 @@ GROUPS = {
     "practice-02": ("exponential", "nested_power"),
     "practice-03": ("linear", "brackets"),
     "practice-04": ("linear", "quotient"),
+    **FIPI_GROUPS,
 }
 SKILLS = {
+    **FIPI_SKILLS,
     "power_laws": "Свойства степеней",
     "linear_equation": "Решение линейного уравнения",
 }
