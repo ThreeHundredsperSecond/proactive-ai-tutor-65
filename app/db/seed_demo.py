@@ -29,6 +29,6 @@ if __name__ == "__main__":
     try:
         with Session(engine) as session, session.begin():
             count = seed_demo(session)
-        print(f"Добавлено задач: {count}")
+        print(f"Tasks added: {count}")
     finally:
         engine.dispose()
