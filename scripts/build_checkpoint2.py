@@ -409,8 +409,12 @@ def integrated_inputs():
     """Read the frozen qualitative follow-up, never regenerate or change it."""
     bridge=ROOT/'data/annotation/analyses/2026-11-04-tutor-bridge-v2'
     provenance=read(bridge/'provenance.json')
+    # The project vision was rewritten later; its pinned bytes are kept as a snapshot.
+    locations={'docs/project-vision.md':{
+        'snapshot_path':'notebooks/checkpoint-2/derived/source-snapshots/project-vision-2026-10-21/project-vision.md',
+        'source_commit':'668ee2e90b036fd6fb3db84e0306475b6319fc14'}}
     for path,h in provenance['input_hashes'].items():
-        assert sha(ROOT/path)==h, f'Follow-up input changed: {path}'
+        assert sha(ROOT/locations.get(path,{}).get('snapshot_path',path))==h, f'Follow-up input changed: {path}'
     for path,h in read(bridge/'output-hashes.json').items():
         assert sha(bridge/path)==h, f'Follow-up output changed: {path}'
     # Exact quoted fields are checked independently of the interpretations.
@@ -429,6 +433,7 @@ def integrated_inputs():
         for asset in inp['assets']:
             p=EXT/'inputs'/asset['path'];assert sha(p)==asset['sha256'];paths[p.relative_to(ROOT).as_posix()]=sha(p)
     current=read(OUT/'provenance.json');current['input_hashes'].update(paths)
+    current.setdefault('input_locations',{}).update(locations)
     current['scope']='Consolidated checkpoint: bank + fixed 100 attempts + frozen exploratory follow-up; no models, network, HTML, or services'
     current['qualitative_origin']='Primary assistant exploratory interpretations on 19 tasks, not expert truth or automatic extraction'
     (OUT/'provenance.json').write_text(json.dumps(current,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
