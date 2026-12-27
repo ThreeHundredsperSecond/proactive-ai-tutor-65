@@ -1,6 +1,9 @@
 import csv
 import json
+import os
 import re
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -16,7 +19,8 @@ from app.services.retrieval import PracticeSearch
 
 ROOT = Path(__file__).parents[2]
 BANK = ROOT / "data/fipi/2026-10-31-profile/tasks"
-CASES = ROOT / "research/checkpoint-4/practice/cases.csv"
+PRACTICE = ROOT / "research/checkpoint-4/practice"
+CASES = PRACTICE / "cases.csv"
 
 
 @pytest.fixture(scope="module")
@@ -88,3 +92,34 @@ def test_seed_loads_fipi_cards(session: Session) -> None:
         assert public is not None and public.title == title
         assert set(public.model_dump()) == {"task_id", "title", "condition"}
         assert get_task_reference(session, task_id) == reference
+
+
+@pytest.mark.parametrize("folder", [PRACTICE, PRACTICE / "large"])
+def test_judges_scored_every_question(folder: Path) -> None:
+    keys = json.loads((folder / "judge-keys.json").read_text(encoding="utf-8"))
+    answers = json.loads((folder / "judge-answers.json").read_text(encoding="utf-8"))
+    assert len(keys) == len(set(keys)) and len(answers) == 2
+    for rows in answers.values():
+        assert sorted(row["n"] for row in rows) == list(range(1, len(keys) + 1))
+        assert {row["score"] for row in rows} <= {0, 1, 2}
+
+
+def test_judged_candidates_cover_saved_cases() -> None:
+    keys = json.loads((PRACTICE / "judge-keys.json").read_text(encoding="utf-8"))
+    with CASES.open(encoding="utf-8", newline="") as f:
+        rows = [r for r in csv.DictReader(f) if r["skill"] and r["service"]]
+    for row in rows:
+        assert f"{row['source']}|{row['skill']}|{row['service']}" in keys
+
+
+def test_judge_report_runs_on_saved_answers() -> None:
+    result = subprocess.run(
+        [sys.executable, str(ROOT / "scripts/eval_cp4_judges.py")],
+        check=False,
+        env={**os.environ, "PYTHONPATH": str(ROOT)},
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert result.returncode == 0, result.stderr
+    assert "случаев 64 семейств 33" in result.stdout
