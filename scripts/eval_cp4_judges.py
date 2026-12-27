@@ -4,7 +4,8 @@
 
     PYTHONPATH=. uv run --locked python scripts/eval_cp4_judges.py
 
-С ключом --prepare скрипт заново собирает judge-questions.json, вопросы для судей.
+С ключом --prepare скрипт заново собирает judge-questions.json и judge-keys.json.
+После этого ответы судей в judge-answers.json нужно собрать заново.
 """
 
 import csv
@@ -13,6 +14,9 @@ import random
 import sys
 from collections import defaultdict
 from pathlib import Path
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, TypeAdapter
 
 from app.services.practice_catalog import CATALOG, SKILLS, Card, manifest
 
@@ -27,6 +31,12 @@ VARIANTS = {
 }
 
 Case = dict[str, str]
+
+
+class Answer(BaseModel):
+    model_config = ConfigDict(strict=True)
+    n: int
+    score: Literal[0, 1, 2]
 
 
 def load_cases() -> tuple[dict[str, Card], list[Case]]:
@@ -100,6 +110,27 @@ def interval(values: list[float], groups: list[str]) -> str:
     return f"{mean:.0f}%, от {100 * low:.0f}% до {100 * high:.0f}%"
 
 
+def read_scores(folder: Path) -> tuple[list[str], dict[str, dict[str, int]]]:
+    keys = json.loads((folder / "judge-keys.json").read_text(encoding="utf-8"))
+    saved = (folder / "judge-answers.json").read_bytes()
+    answers = TypeAdapter(dict[str, list[Answer]]).validate_json(saved)
+    scores = {}
+    for judge, rows in answers.items():
+        by_number = {row.n: row.score for row in rows}
+        assert sorted(by_number) == list(range(1, len(keys) + 1)), judge
+        scores[judge] = {k: by_number[i] for i, k in enumerate(keys, 1)}
+    return keys, scores
+
+
+def print_good(good: dict[str, list[float]], groups: list[str]) -> None:
+    for v, title in VARIANTS.items():
+        count = int(sum(good[v]))
+        print(f"  хорошая задача, {title}: {count}, {interval(good[v], groups)}")
+    for v in ("condition_in_filter", "condition_no_filter"):
+        diff = [a - b for a, b in zip(good["service"], good[v], strict=True)]
+        print(f"  сервис минус «{VARIANTS[v]}»: {interval(diff, groups)}")
+
+
 def main() -> None:
     cards, cases = load_cases()
     extra = controls(cards, cases)
@@ -114,15 +145,7 @@ def main() -> None:
     ]
     print("без фильтра метка навыка совпала:", interval(tagged, groups))
 
-    keys = json.loads((DATA / "judge-keys.json").read_text(encoding="utf-8"))
-    answers = json.loads((DATA / "judge-answers.json").read_text(encoding="utf-8"))
-    scores = {}
-    for judge, rows in answers.items():
-        by_number = {row["n"]: row["score"] for row in rows}
-        assert sorted(by_number) == list(range(1, len(keys) + 1)), judge
-        assert set(by_number.values()) <= {0, 1, 2}, judge
-        scores[judge] = {k: by_number[i] for i, k in enumerate(keys, 1)}
-
+    keys, scores = read_scores(DATA)
     for judge, score in scores.items():
         print(f"\n{judge}: контрольные задачи", [score[k] for k in extra])
         good = {
@@ -132,12 +155,7 @@ def main() -> None:
             ]
             for v in VARIANTS
         }
-        for v, title in VARIANTS.items():
-            count = int(sum(good[v]))
-            print(f"  хорошая задача, {title}: {count}, {interval(good[v], groups)}")
-        for v in ("condition_in_filter", "condition_no_filter"):
-            diff = [a - b for a, b in zip(good["service"], good[v], strict=True)]
-            print(f"  сервис минус «{VARIANTS[v]}»: {interval(diff, groups)}")
+        print_good(good, groups)
 
     if len(scores) == 2:
         a, b = scores.values()

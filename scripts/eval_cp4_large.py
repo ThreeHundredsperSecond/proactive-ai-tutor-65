@@ -1,8 +1,8 @@
 """Тот же подбор на всей пригодной разметке ФИПИ, а не только на каталоге сервиса.
 
-Запуск из корня репозитория, нужен lxml:
+Запуск из корня репозитория:
 
-    PYTHONPATH=. python scripts/eval_cp4_large.py report
+    PYTHONPATH=. uv run --locked python scripts/eval_cp4_large.py report
 
 Чтобы пересчитать всё с начала, нужны ещё torch и transformers:
 
@@ -10,6 +10,8 @@
     python scripts/build_cp4_e5.py --device cpu --output vectors.json < catalog.json
     PYTHONPATH=. python scripts/eval_cp4_large.py rank vectors.json
     PYTHONPATH=. python scripts/eval_cp4_large.py prepare
+
+Команда prepare меняет вопросы, после неё ответы судей нужно собрать заново.
 """
 
 import csv
@@ -21,7 +23,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from eval_cp4_judges import SEED, VARIANTS, interval
+from eval_cp4_judges import SEED, VARIANTS, interval, print_good, read_scores
 from lxml import html
 
 from app.core.config import Settings
@@ -258,23 +260,15 @@ def report() -> None:
         return
     chosen = sample(tasks, cases)
     groups = [tasks[r["source"]]["family"] for r in chosen]
-    keys = read(OUT / "judge-keys.json")
-    scores = {}
-    for judge, answers in read(OUT / "judge-answers.json").items():
-        by_number = {a["n"]: a["score"] for a in answers}
-        assert sorted(by_number) == list(range(1, len(keys) + 1)), judge
-        score = {k: by_number[i] for i, k in enumerate(keys, 1)}
-        scores[judge] = score
-        print(f"{judge}: контрольные", [score[k] for k in controls(tasks, chosen)])
+    extra = controls(tasks, chosen)
+    keys, scores = read_scores(OUT)
+    for judge, score in scores.items():
+        print(f"{judge}: контрольные", [score[k] for k in extra])
         good = {
             v: [float(bool(r[v]) and score[key(r, r[v])] == 2) for r in chosen]
             for v in VARIANTS
         }
-        for v, title in VARIANTS.items():
-            print(f"  хорошая задача, {title}: {interval(good[v], groups)}")
-        for v in ("condition_in_filter", "condition_no_filter"):
-            diff = [a - b for a, b in zip(good["service"], good[v], strict=True)]
-            print(f"  сервис минус «{VARIANTS[v]}»: {interval(diff, groups)}")
+        print_good(good, groups)
     a, b = scores.values()
     same = sum(a[k] == b[k] for k in keys) / len(keys)
     print(f"судьи поставили одинаковую оценку: {100 * same:.0f}%")

@@ -1,4 +1,5 @@
 import csv
+import importlib
 import json
 import os
 import re
@@ -123,3 +124,29 @@ def test_judge_report_runs_on_saved_answers() -> None:
     )
     assert result.returncode == 0, result.stderr
     assert "случаев 64 семейств 33" in result.stdout
+
+
+def test_condition_text_keeps_powers_and_fractions(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.syspath_prepend(str(ROOT / "scripts"))
+    large = importlib.import_module("eval_cp4_large")
+    math = (
+        "<msup><mi>x</mi><mn>3</mn></msup><mo>=</mo><mfrac><mn>1</mn><mn>8</mn></mfrac>"
+    )
+    node = large.html.fromstring(f"<p>Решите <math>{math}</math></p>")
+    assert large.text(node) == "Решите x^(3)=(1)/(8)"
+
+
+def test_judge_score_outside_scale_is_rejected(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.syspath_prepend(str(ROOT / "scripts"))
+    judges = importlib.import_module("eval_cp4_judges")
+    (tmp_path / "judge-keys.json").write_text('["a|b|c"]', encoding="utf-8")
+    for score in ("2", 3):
+        answers = {"Судья": [{"n": 1, "score": score}]}
+        path = tmp_path / "judge-answers.json"
+        path.write_text(json.dumps(answers), encoding="utf-8")
+        with pytest.raises(ValueError):
+            judges.read_scores(tmp_path)
