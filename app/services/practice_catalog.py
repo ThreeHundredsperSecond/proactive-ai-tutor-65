@@ -1,6 +1,14 @@
+import json
+from pathlib import Path
 from typing import TypedDict
 
-from app.diagnosis.stand.catalog import CATALOG
+from app.diagnosis import TaskReference
+from app.diagnosis.stand.catalog import CATALOG as DEMO_CATALOG
+from app.services.fipi_catalog import FIPI_CATALOG, FIPI_GROUPS, FIPI_SKILLS
+
+DEMO_META_PATH = Path(__file__).with_name("demo_meta.json")
+
+CATALOG: dict[str, tuple[str, TaskReference]] = {**DEMO_CATALOG, **FIPI_CATALOG}
 
 
 class Card(TypedDict):
@@ -11,20 +19,16 @@ class Card(TypedDict):
     skills: list[str]
 
 
+_demo = json.loads(DEMO_META_PATH.read_text(encoding="utf-8"))
+
 # Independent families. Topic is the fallback when the learner has no prior hint.
-GROUPS = {
-    "2D920F": ("exponential", "reciprocal_base"),
-    "demo-01": ("linear", "ax_plus_b"),
-    "demo-02": ("geometry", "rectangle_area"),
-    "practice-01": ("exponential", "product"),
-    "practice-02": ("exponential", "nested_power"),
-    "practice-03": ("linear", "brackets"),
-    "practice-04": ("linear", "quotient"),
+GROUPS: dict[str, tuple[str, str]] = {
+    **{
+        key: (group["topic"], group["family"]) for key, group in _demo["groups"].items()
+    },
+    **FIPI_GROUPS,
 }
-SKILLS = {
-    "power_laws": "Свойства степеней",
-    "linear_equation": "Решение линейного уравнения",
-}
+SKILLS: dict[str, str] = {**FIPI_SKILLS, **_demo["skills"]}
 
 
 def manifest() -> list[Card]:
