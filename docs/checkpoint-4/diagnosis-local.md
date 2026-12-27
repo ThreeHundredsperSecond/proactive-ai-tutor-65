@@ -4,7 +4,7 @@
 
 ## Окружение
 
-Из корня репозитория в Bash с Python 3.12. Для контейнера потребуется Docker Engine с Compose и доступ к команде docker.
+Из корня репозитория в Bash с Python 3.12 и uv. Для контейнера потребуется Docker Engine с Compose и доступ к команде docker.
 
 ```bash
 uv sync --locked
@@ -24,7 +24,7 @@ bash app/diagnosis/verify.sh --offline
 bash app/diagnosis/stand/serve.sh
 ```
 
-После загрузки модели запустите стенд. Контейнер использует Linux host networking и слушает 127.0.0.1:8000 с UID 10001. При необходимости запускайте docker.sh через sudo bash.
+После загрузки модели запустите стенд. Порт 8000 занимает и основной сервис, поэтому сначала остановите его командой docker compose down. Контейнер использует Linux host networking и слушает 127.0.0.1:8000 с UID 10001. При необходимости запускайте docker.sh через sudo bash.
 
 ```bash
 bash app/diagnosis/stand/docker.sh local
@@ -39,7 +39,7 @@ bash app/diagnosis/verify.sh
 
 ## Яндекс AI Studio
 
-Скопируйте шаблон в корень один раз, сохраняя существующий .env. Заполните YANDEX_FOLDER_ID, YANDEX_MODEL (например qwen4-35b-a3b) и YANDEX_API_KEY. Секреты остаются в .env и окружении контейнера. Не публикуйте вывод docker inspect.
+Скопируйте шаблон в корень один раз, сохраняя существующий .env. Заполните YANDEX_FOLDER_ID, YANDEX_MODEL (например qwen4-35b-a3b) и YANDEX_API_KEY. Секреты остаются в .env и окружении контейнера. Не публикуйте вывод docker inspect. Последняя команда отправит в Яндекс девять запросов с условием, разбором и текстом решения, они могут быть платными.
 
 ```bash
 cp -n app/diagnosis/stand/.env.example .env
@@ -55,4 +55,4 @@ bash app/diagnosis/verify.sh --provider yandex
 
 Скрипт сохраняет один JSON на прогон. client_ms измеряется от отправки до чтения ответа. app_ms измеряет обработку в FastAPI, diagnosis_ms включает вызов модели и проверку результата. Два последних времени передаются в Server-Timing. Они вложены друг в друга. Квантили вычислены линейной интерполяцией.
 
-Условие 2D920F взято из data/fipi/2026-10-31-profile/tasks/2D920F.json. Разбор и аудит из data/annotation/runs/2026-11-08-fipi-team-ThreeHundredsperSecond-50/raw/{author,auditor}/2D920F.json. В stand/demo.py сокращены формулы и подготовлены подсказки. Для s1 и s3 подтверждены power_laws и linear_equation. Для s2 метка отсутствует. Две дополнительные задачи demo-01 и demo-02 созданы для стенда.
+Условие 2D920F взято из data/fipi/2026-10-31-profile/tasks/2D920F.json. Разбор и аудит из data/annotation/runs/2026-11-08-fipi-team-ThreeHundredsperSecond-50/raw/{author,auditor}/2D920F.json. В stand/catalog.py сокращены формулы и подготовлены подсказки. Для s1 и s3 подтверждены power_laws и linear_equation. Для s2 метка отсутствует. Две дополнительные задачи demo-01 и demo-02 созданы для стенда.
